@@ -27,6 +27,8 @@ Plataforma de reservas de canchas deportivas para Bogotá, Colombia.
 | `cancha.html` | Página pública de cancha — carga por ?slug=, reserva real a Supabase |
 | `buscar.html` | Búsqueda con filtros: deporte, localidad, luz, parqueadero, cubierta |
 | `panel.html` | Dashboard del dueño — KPIs, reservas y bloqueos desde Supabase |
+| `complejo.html` | Página pública con todas las canchas de un dueño (`?d=<dueño_id>`, enlace corto `/c/<dueño_id>`) |
+| `404.html` | Convierte enlaces cortos `canchago.com.co/<slug>` → `cancha.html?slug=` (GitHub Pages no tiene rutas) |
 | `lista-espera.html` | Waitlist → INSERT en tabla lista_espera + WhatsApp |
 | `privacidad.html` | Política de privacidad — Ley 1581 de 2012 |
 | `sitemap.xml` | Sitemap enviado a Google Search Console |
@@ -65,6 +67,8 @@ Plataforma de reservas de canchas deportivas para Bogotá, Colombia.
 - [x] Email de notificación al dueño de cancha al confirmar reserva (nombre, teléfono cliente, monto)
 - [x] Security headers en GitHub Pages (_headers)
 - [x] Rate limiting en Edge Function generar-pago (10 req/min por IP)
+- [x] Panel: tarjeta "Tu enlace de reservas" (copiar, WhatsApp, compartir, ver); con varias canchas usa /c/<dueño_id>
+- [x] Enlaces cortos canchago.com.co/<slug> funcionan vía 404.html
 - [x] Ley 1581 — política de privacidad + checkbox obligatorio en reserva
 
 ## Supabase (conectado oct 2026)
