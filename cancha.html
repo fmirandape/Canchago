@@ -15,8 +15,7 @@
     "name": "Cancha Central El Nogal",
     "description": "Cancha de fútbol 5 con césped sintético en Usaquén, Bogotá.",
     "address": { "@type": "PostalAddress", "streetAddress": "Cra 7 #119-52", "addressLocality": "Bogotá", "addressCountry": "CO" },
-    "priceRange": "COP $80.000/hora",
-    "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.8", "reviewCount": "62" }
+    "priceRange": "COP $80.000/hora"
   }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -353,6 +352,17 @@
 <!-- FOTO HERO -->
 <div id="court-hero-wrap"></div>
 
+<!-- AVISOS: cancha no encontrada / cancha de ejemplo -->
+<div id="notFound" style="display:none;max-width:560px;margin:0 auto;padding:80px 24px;text-align:center">
+  <div style="font-size:3rem">🔍</div>
+  <h1 style="font-size:1.5rem;font-weight:900;margin:1rem 0 .5rem">No encontramos esta cancha</h1>
+  <p style="color:var(--muted);margin-bottom:1.5rem">Revisa el enlace que te compartieron o busca otras canchas disponibles en Bogotá.</p>
+  <a href="buscar.html" style="display:inline-block;background:var(--green);color:var(--dark);font-weight:800;padding:.8rem 1.4rem;border-radius:12px;text-decoration:none">Buscar canchas</a>
+</div>
+<div id="demoBanner" style="display:none;background:#78350f;color:#fde68a;text-align:center;font-size:.85rem;font-weight:600;padding:.6rem 1rem">
+  Esta es una cancha de ejemplo para mostrar cómo funciona CanchaGo. No se puede reservar.
+</div>
+
 <main class="content">
 
   <!-- HEADER -->
@@ -376,7 +386,7 @@
 
   <!-- AMENITIES -->
   <h2 class="section-title">Lo que incluye</h2>
-  <div class="amenities-grid">
+  <div class="amenities-grid" id="amenitiesGrid">
     <div class="amenity"><div class="a-icon">🌿</div><div><strong>Césped sintético</strong>Último mantenimiento: hace 2 semanas</div></div>
     <div class="amenity"><div class="a-icon">💡</div><div><strong>Iluminación LED</strong>Disponible hasta las 11 pm</div></div>
     <div class="amenity"><div class="a-icon">🚿</div><div><strong>Vestieres y baños</strong>Duchas calientes disponibles</div></div>
@@ -410,6 +420,7 @@
   <div class="divider"></div>
 
   <!-- REVIEWS -->
+  <div id="reviewsSection">
   <h2 class="section-title">Reseñas</h2>
 
   <div class="rating-summary">
@@ -461,6 +472,7 @@
   </div>
 
   <div class="divider"></div>
+  </div><!-- /reviewsSection -->
 
   <!-- LOCATION -->
   <h2 class="section-title">Ubicación</h2>
@@ -595,6 +607,29 @@
     return c;
   }
 
+  function mostrarNoEncontrada() {
+    document.title = 'Cancha no encontrada | CanchaGo';
+    ['court-hero-wrap'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    const gal = document.querySelector('.gallery');
+    if (gal) gal.style.display = 'none';
+    const main = document.querySelector('main.content');
+    if (main) main.style.display = 'none';
+    const bar = document.querySelector('.sticky-bar');
+    if (bar) bar.style.display = 'none';
+    document.getElementById('notFound').style.display = '';
+  }
+
+  const DEPORTE_LABEL = {
+    'futbol5':'Fútbol 5','fútbol5':'Fútbol 5','futbol 5':'Fútbol 5','fútbol 5':'Fútbol 5',
+    'futbol7':'Fútbol 7','fútbol7':'Fútbol 7','futbol 7':'Fútbol 7','fútbol 7':'Fútbol 7',
+    'padel':'Pádel','pádel':'Pádel','tenis':'Tenis',
+    'basquet':'Básquet','básquet':'Básquet','basketball':'Básquet',
+    'voleibol':'Voleibol','volleyball':'Voleibol',
+  };
+  const normDeporte = raw => raw ? (DEPORTE_LABEL[String(raw).toLowerCase().trim()] || raw) : '';
+  const iconoDeporte = d => d.includes('Fútbol') ? '⚽' : (d.includes('Pádel') || d.includes('Tenis')) ? '🎾' : d.includes('Básquet') ? '🏀' : d.includes('Voleibol') ? '🏐' : '🏟️';
+  const escHtml = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+
   /* ===== LOAD CANCHA ===== */
   async function loadCancha() {
     const params = new URLSearchParams(window.location.search);
@@ -605,11 +640,19 @@
         .select('*')
         .eq('slug', slug)
         .eq('activa', true)
-        .single();
-      if (data) {
-        CANCHA = data;
-        applyCancha(data);
+        .maybeSingle();
+      if (!data) {
+        // Enlace mal escrito o cancha inactiva: no mostrar la cancha de ejemplo
+        mostrarNoEncontrada();
+        return;
       }
+      CANCHA = data;
+      applyCancha(data);
+    } else {
+      // Sin slug: página de ejemplo, sin reservas
+      document.getElementById('demoBanner').style.display = '';
+      const bar = document.querySelector('.sticky-bar');
+      if (bar) bar.style.display = 'none';
     }
     buildDates();
 
@@ -657,26 +700,42 @@
     // Tags
     const tags = document.querySelector('.court-tags');
     tags.innerHTML = `<span class="tag available">● Disponible hoy</span>`;
-    (c.deportes || []).forEach(d => {
-      const ico = d.includes('Fútbol') ? '⚽' : d.includes('Pádel') || d.includes('Tenis') ? '🎾' : d.includes('Básquet') ? '🏀' : '🏐';
-      tags.innerHTML += `<span class="tag">${ico} ${d}</span>`;
+    const deportes = (c.deportes || []).map(normDeporte).filter(Boolean);
+    deportes.forEach(d => {
+      tags.innerHTML += `<span class="tag">${iconoDeporte(d)} ${escHtml(d)}</span>`;
     });
     if (c.luz)                  tags.innerHTML += `<span class="tag">💡 Iluminación</span>`;
     if (c.cubierta)             tags.innerHTML += `<span class="tag">🏠 Cubierta</span>`;
-    if (c.parqueadero !== 'no') tags.innerHTML += `<span class="tag">🅿️ Parqueadero${c.parqueadero === 'si-pago' ? ' (pago)' : ''}</span>`;
+    if (c.parqueadero && c.parqueadero !== 'no') tags.innerHTML += `<span class="tag">🅿️ Parqueadero${c.parqueadero === 'si-pago' ? ' (pago)' : ''}</span>`;
 
-    if (c.descripcion) document.getElementById('desc').textContent = c.descripcion;
+    // "Lo que incluye": solo lo que el dueño registró
+    const am = [];
+    deportes.forEach(d => am.push([iconoDeporte(d), d, 'Deporte disponible']));
+    if (c.luz) am.push(['💡', 'Iluminación', 'Puedes jugar de noche']);
+    if (c.cubierta) am.push(['🏠', 'Cancha cubierta', 'Juega bajo techo sin importar la lluvia']);
+    if (c.parqueadero === 'si-gratis') am.push(['🅿️', 'Parqueadero', 'Gratis']);
+    if (c.parqueadero === 'si-pago') am.push(['🅿️', 'Parqueadero', 'Con costo']);
+    am.push(['🕒', 'Horario', `${(c.hora_apertura || '').slice(0,5)} – ${(c.hora_cierre || '').slice(0,5)}`]);
+    document.getElementById('amenitiesGrid').innerHTML = am.map(([i, t, sub]) =>
+      `<div class="amenity"><div class="a-icon">${i}</div><div><strong>${escHtml(t)}</strong>${escHtml(sub)}</div></div>`).join('');
+
+    // Las reseñas de la plantilla son de ejemplo: no se muestran en canchas reales
+    const rev = document.getElementById('reviewsSection');
+    if (rev) rev.style.display = 'none';
+
+    document.getElementById('desc').textContent = c.descripcion || 'El dueño todavía no agregó una descripción.';
     if (c.direccion)   document.querySelector('.map-addr').textContent = c.direccion + ', ' + c.localidad;
+
+    // La galería de la plantilla es de ejemplo ("+4 fotos"): en canchas reales solo va la foto del dueño
+    const gal = document.querySelector('.gallery');
+    if (gal) gal.style.display = 'none';
 
     // Foto hero
     const heroWrap = document.getElementById('court-hero-wrap');
     if (c.foto_url) {
-      heroWrap.innerHTML = `<img src="${c.foto_url}" alt="${c.nombre}" class="court-hero" />`;
+      heroWrap.innerHTML = `<img src="${escHtml(c.foto_url)}" alt="${escHtml(c.nombre)}" class="court-hero" />`;
     } else {
-      const ico = (c.deportes || []).some(d => d.includes('Fútbol')) ? '⚽'
-        : (c.deportes || []).some(d => d.includes('Pádel') || d.includes('Tenis')) ? '🎾'
-        : (c.deportes || []).some(d => d.includes('Básquet')) ? '🏀' : '🏐';
-      heroWrap.innerHTML = `<div class="court-hero-placeholder">${ico}</div>`;
+      heroWrap.innerHTML = `<div class="court-hero-placeholder">${iconoDeporte(deportes[0] || '')}</div>`;
     }
   }
 
@@ -696,7 +755,7 @@
         <div class="dc-day">${DAYS[d.getDay()]}</div>
         <div class="dc-num">${d.getDate()}</div>
         <div class="dc-mes">${MONTHS[d.getMonth()]}</div>`;
-      chip.dataset.date  = d.toISOString().split('T')[0];
+      chip.dataset.date  = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
       chip.dataset.label = i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
       chip.onclick = () => selectDate(chip);
       strip.appendChild(chip);
@@ -740,7 +799,7 @@
 
   function renderSlots(dateStr, times, takenHoras) {
     const now = new Date();
-    const isToday = dateStr === now.toISOString().split('T')[0];
+    const isToday = dateStr === `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
     const precio  = CANCHA ? formatCOP(CANCHA.precio_hora) : '$80.000';
     const dur     = CANCHA ? formatDur(CANCHA.duracion_min) : '1 hora';
     const grid    = document.getElementById('slotsGrid');
