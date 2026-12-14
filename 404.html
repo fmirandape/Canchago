@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CanchaGo</title>
+  <meta name="robots" content="noindex" />
+  <script>
+    // GitHub Pages no tiene rutas dinámicas: este archivo convierte los enlaces cortos
+    //   canchago.com.co/<slug>        → cancha.html?slug=<slug>
+    //   canchago.com.co/c/<dueño_id>  → complejo.html?d=<dueño_id>
+    (function () {
+      var parts = location.pathname.replace(/^\/+|\/+$/g, '').split('/');
+      var extra = location.search ? '&' + location.search.slice(1) : '';
+      if (parts.length === 2 && parts[0] === 'c' && /^[0-9a-f-]{36}$/i.test(parts[1])) {
+        location.replace('/complejo.html?d=' + parts[1] + extra + location.hash);
+        return;
+      }
+      if (parts.length === 1 && /^[a-z0-9][a-z0-9-]{1,60}$/i.test(parts[0])) {
+        location.replace('/cancha.html?slug=' + encodeURIComponent(parts[0].toLowerCase()) + extra + location.hash);
+      }
+    })();
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: 'Inter', sans-serif; background: #0a0f1e; color: #f9fafb; text-align: center; padding: 24px; }
+    h1 { font-size: 1.5rem; margin-bottom: .5rem; }
+    p { color: #9ca3af; margin-bottom: 1.5rem; }
+    a { display: inline-block; background: #22c55e; color: #0a0f1e; font-weight: 700; padding: .8rem 1.4rem;
+      border-radius: 12px; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div>
+    <h1>No encontramos esta página</h1>
+    <p>Revisa el enlace o busca canchas disponibles en Bogotá.</p>
+    <a href="/buscar.html">Buscar canchas</a>
+  </div>
+</body>
+</html>

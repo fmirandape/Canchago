@@ -326,6 +326,24 @@
     /* ============================================================
        SECTION HEADER
     ============================================================ */
+    .link-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1.1rem 1.2rem; margin-bottom: 1.5rem; }
+    .link-card-title { font-weight: 800; font-size: 1rem; }
+    .link-card-sub { color: var(--muted); font-size: .85rem; margin-top: .25rem; }
+    .link-box { width: 100%; display: flex; align-items: center; gap: .75rem; margin-top: .9rem; cursor: pointer;
+      background: rgba(34,197,94,.1); border: 1px solid rgba(34,197,94,.35); border-radius: 10px; padding: .7rem .9rem;
+      color: var(--green); font: 700 .95rem 'Inter', sans-serif; text-align: left; }
+    .link-url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .link-copy { font-size: .8rem; }
+    .link-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-top: .75rem; }
+    .link-btn { background: #1f2937; border: 1px solid #374151; color: var(--text); border-radius: 10px; padding: .6rem .4rem;
+      font: 600 .8rem 'Inter', sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
+    .link-btn:hover { border-color: var(--green); }
+    .link-multi { margin-top: .9rem; padding-top: .9rem; border-top: 1px solid var(--border); font-size: .85rem; color: var(--muted); }
+    .link-multi a { color: var(--green); font-weight: 600; text-decoration: none; }
+    .link-multi ul { list-style: none; margin-top: .4rem; display: grid; gap: .3rem; }
+    @media (max-width: 480px) { .link-actions { grid-template-columns: repeat(2, 1fr); } }
+
     .section-header {
       display: flex;
       align-items: center;
@@ -896,6 +914,27 @@
       </div>
     </div>
 
+    <!-- TU ENLACE DE RESERVAS -->
+    <div class="link-card" id="linkCard" style="display:none">
+      <div class="link-card-head">
+        <div>
+          <div class="link-card-title">🔗 Tu enlace de reservas</div>
+          <div class="link-card-sub" id="linkCardSub">Compártelo por WhatsApp, en tu bio de Instagram o en Google. Tus clientes reservan sin descargar nada.</div>
+        </div>
+      </div>
+      <button class="link-box" onclick="copiarEnlace()" title="Copiar enlace">
+        <span class="link-url" id="linkUrl">canchago.com.co/…</span>
+        <span class="link-copy" id="linkCopyLabel">Copiar</span>
+      </button>
+      <div class="link-actions">
+        <button class="link-btn" onclick="copiarEnlace()">📋 Copiar</button>
+        <button class="link-btn" onclick="enviarWhatsApp()">💬 WhatsApp</button>
+        <button class="link-btn" onclick="compartirEnlace()">📤 Compartir</button>
+        <a class="link-btn" id="linkVer" href="#" target="_blank" rel="noopener">👀 Ver</a>
+      </div>
+      <div class="link-multi" id="linkMulti" style="display:none"></div>
+    </div>
+
     <!-- RESERVAS HOY — TABLE (desktop) -->
     <div class="section-header">
       <div style="display:flex;align-items:center;gap:.6rem;">
@@ -1125,7 +1164,7 @@ const sb = supabase.createClient(
 let CANCHA   = null;
 let RESERVAS = [];
 let WEEK_DATA = [];
-let todayStr = new Date().toISOString().split('T')[0];
+let todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
 let canchaId = null;
 let occupiedHoursSet = new Set();
 let blockedHours = new Set();
@@ -1609,6 +1648,68 @@ function closeSidebar() {
   document.body.style.overflow = '';
 }
 
+/* ============================================================
+   TU ENLACE DE RESERVAS
+============================================================ */
+const SITE = 'https://canchago.com.co';
+let ENLACE = '';
+let MIS_CANCHAS = [];
+
+async function renderEnlaceReservas(userId) {
+  const { data } = await sb.from('canchas').select('id, nombre, slug, activa').eq('dueño_id', userId).order('nombre');
+  MIS_CANCHAS = (data || []).filter(c => c.slug);
+  if (!MIS_CANCHAS.length) return;
+  // Con varias canchas, el enlace principal muestra todas juntas
+  ENLACE = MIS_CANCHAS.length > 1 ? `${SITE}/c/${userId}` : `${SITE}/${MIS_CANCHAS[0].slug}`;
+  document.getElementById('linkUrl').textContent = ENLACE.replace(/^https?:\/\//, '');
+  document.getElementById('linkVer').href = MIS_CANCHAS.length > 1
+    ? `complejo.html?d=${userId}` : `cancha.html?slug=${encodeURIComponent(MIS_CANCHAS[0].slug)}`;
+  if (MIS_CANCHAS.length > 1) {
+    const multi = document.getElementById('linkMulti');
+    multi.innerHTML = 'Este enlace muestra tus ' + MIS_CANCHAS.length + ' canchas. Cada una también tiene el suyo:<ul>' +
+      MIS_CANCHAS.map(c => `<li>${escHtml(c.nombre)}: <a href="cancha.html?slug=${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">canchago.com.co/${escHtml(c.slug)}</a></li>`).join('') +
+      '</ul>';
+    multi.style.display = '';
+  }
+  document.getElementById('linkCard').style.display = '';
+}
+
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+async function copiarEnlace() {
+  if (!ENLACE) return;
+  try {
+    await navigator.clipboard.writeText(ENLACE);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = ENLACE; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove();
+    if (!ok) { prompt('Copia tu enlace:', ENLACE); return; }
+  }
+  const lbl = document.getElementById('linkCopyLabel');
+  lbl.textContent = '¡Copiado!';
+  setTimeout(() => lbl.textContent = 'Copiar', 2000);
+  showToast('Enlace copiado');
+}
+
+function enviarWhatsApp() {
+  if (!ENLACE) return;
+  const nombre = MIS_CANCHAS.length === 1 ? MIS_CANCHAS[0].nombre : 'nuestras canchas';
+  const texto = `¡Reserva tu turno en ${nombre} en línea! ${ENLACE}`;
+  window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+}
+
+async function compartirEnlace() {
+  if (!ENLACE) return;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Reserva en línea', text: 'Reserva tu turno aquí:', url: ENLACE }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  copiarEnlace();
+}
+
 const SECCIONES = ['hoy','reservas','calendario','micancha','ayuda'];
 
 function showSection(name) {
@@ -1804,6 +1905,7 @@ document.addEventListener('keydown', e => {
   CANCHA   = canchas[0];
   canchaId = CANCHA.id;
   updateOwnerUI(perfil, CANCHA);
+  renderEnlaceReservas(userId);
 
   await Promise.all([loadTodaySchedule(), loadWeekData()]);
 
